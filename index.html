@@ -533,7 +533,12 @@ window.addEventListener('DOMContentLoaded', () => {
         ? document.caretRangeFromPoint(e.clientX, e.clientY)
         : null;
       if (cr && el.contains(cr.startContainer)) {
-        savedCaret = { which: el === pageR ? 'R' : 'L', node: cr.startContainer, off: cr.startOffset, pos: 0 };
+        // 只记「页码 + 字符偏移」：DOM 节点会在插入 span 后失效，字符偏移不会
+        const tmp = document.createRange();
+        tmp.selectNodeContents(el);
+        tmp.setEnd(cr.startContainer, cr.startOffset);
+        savedCaret = { which: el === pageR ? 'R' : 'L', pos: tmp.toString().length };
+        window.__caretSrc = 'point';
       }
     } catch (err) {}
     e.preventDefault();   // 阻止聚焦 => 不弹软键盘
@@ -1170,22 +1175,22 @@ function insertHtmlAtPage(html) {
     const targetView = Math.floor(idx / 2);
     if (targetView !== view) { saveBook(); view = targetView; renderView(); }
     let el = (idx % 2 === 0) ? pageL : pageR;
-    // 移动端：用记录的位置插入（不设置 selection，避免聚焦/弹键盘）
+    // 移动端：只按「字符偏移」定点插入（不设置 selection，避免聚焦/弹键盘）
     if (IS_TOUCH && savedCaret) {
       const el2 = savedCaret.which === 'R' ? pageR : pageL;
       try {
-        if (el2.contains(savedCaret.node)) {
-          const maxOff = savedCaret.node.nodeType === 3 ? savedCaret.node.nodeValue.length : savedCaret.node.childNodes.length;
-          const range = document.createRange();
-          range.setStart(savedCaret.node, Math.min(savedCaret.off, maxOff));
-          range.collapse(true);
-          const wrap0 = document.createElement('span');
-          wrap0.innerHTML = html;
-          const node0 = wrap0.firstChild;
-          range.insertNode(node0);
-          savedCaret = { which: savedCaret.which, node: node0.parentNode, off: Array.prototype.indexOf.call(node0.parentNode.childNodes, node0) + 1, pos: 0 };
-          lastWrite = view * 2 + (el2 === pageR ? 1 : 0);
-          return;
+        if (!pageFull(el2)) {
+          const pos = Math.max(0, Math.min(savedCaret.pos | 0, el2.textContent.length));
+          const range = makeRangeAt(el2, pos);
+          if (range) {
+            const wrap0 = document.createElement('span');
+            wrap0.innerHTML = html;
+            const node0 = wrap0.firstChild;
+            range.insertNode(node0);
+            savedCaret = { which: savedCaret.which, pos: pos + (node0 && node0.textContent ? node0.textContent.length : 1) };
+            lastWrite = view * 2 + (el2 === pageR ? 1 : 0);
+            return;
+          }
         }
       } catch (err) {}
     }
@@ -1252,7 +1257,14 @@ function saveCaret() {
     else if (pageR.contains(r.startContainer)) which = 'R';
     if (!which) return;
     const el = which === 'R' ? pageR : pageL;
-    savedCaret = { which, node: r.startContainer, off: r.startOffset, pos: pageCursorPos(el) };
+    const pos = pageCursorPos(el);
+    if (IS_TOUCH) {
+      // 移动端：页码只由 pointerdown 决定。selection 在页面不聚焦时会停留在旧位置，
+      // 这里只在「同页」时更新位置，避免把 pointerdown 记下的右页位置覆盖回左页。
+      if (!savedCaret || savedCaret.which === which) savedCaret = { which, pos };
+    } else {
+      savedCaret = { which, node: r.startContainer, off: r.startOffset, pos };
+    }
   } catch (e) {}
 }
 function setCaretAt(el, pos) {
@@ -1285,9 +1297,30 @@ function setCaretAt(el, pos) {
     return true;
   } catch (e) { return false; }
 }
+function makeRangeAt(el, pos) {
+  // 按「字符偏移」造一个折叠 Range，不依赖 selection（移动端页面不聚焦时 selection 不可用）
+  try {
+    const len = el.textContent.length;
+    const p = Math.max(0, Math.min(pos | 0, len));
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let remain = p, node = null, cur = null, lastText = null;
+    while ((cur = walker.nextNode())) {
+      lastText = cur;
+      const n = cur.textContent.length;
+      if (remain <= n) { node = cur; break; }
+      remain -= n;
+    }
+    const r = document.createRange();
+    if (node) { r.setStart(node, remain); }
+    else if (lastText) { r.setStart(lastText, lastText.textContent.length); }
+    else { r.selectNodeContents(el); }
+    r.collapse(true);
+    return r;
+  } catch (e) { return null; }
+}
 function restoreCaret() {
   if (!savedCaret) return;
-  if (IS_TOUCH) return;   // 移动端不设 selection（用 savedCaret 直接插入，避免聚焦弹键盘）
+  if (IS_TOUCH) return;   // 移动端不设 selection（避免聚焦弹键盘），插入时由 insertHtmlAtPage 按 pos 定点
   const el = savedCaret.which === 'R' ? pageR : pageL;
   try {
     const n = savedCaret.node;
@@ -1452,9 +1485,9 @@ async function copyTextAsImage() {
     if (e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); insertSpace(); }
   });
   el.addEventListener('input', () => { saveBook(); try { alchRelayoutPage(el); } catch (e) {} saveCaret(); });
-  el.addEventListener('keyup', () => saveCaret());
-  el.addEventListener('mouseup', () => saveCaret());
-  el.addEventListener('click', () => saveCaret());
+  el.addEventListener('keyup', () => { if (!IS_TOUCH) saveCaret(); });
+  el.addEventListener('mouseup', () => { if (!IS_TOUCH) saveCaret(); });
+  el.addEventListener('click', () => { if (!IS_TOUCH) saveCaret(); });
   el.addEventListener('beforeinput', e => {
     if (e.inputType && e.inputType.startsWith('insert')) {
       // 放行：空格（交给 insertSpace）、ASCII 可打印字符（英文/数字/标点，走西文字体兜底）
@@ -1597,58 +1630,57 @@ async function pagesToPngBlob() {
 }
 
 /* ==== 移动端按钮：换行 / 退格 / 翻页 ==== */
+function mobEnsureCaret() {
+  // 移动端没有真实 selection：没有记录时默认打在当前页末尾
+  if (savedCaret && typeof savedCaret.pos === 'number') return;
+  const el = (lastWrite % 2 === 0) ? pageL : pageR;
+  savedCaret = { which: el === pageR ? 'R' : 'L', pos: el.textContent.length };
+}
 function mobInsertHtml(html) {
-  if (!savedCaret) return;
-  const el = savedCaret.which === 'R' ? pageR : pageL;
   try {
-    const n = savedCaret.node;
-    if (!el.contains(n)) return;
-    const maxOff = n.nodeType === 3 ? n.nodeValue.length : n.childNodes.length;
-    const range = document.createRange();
-    range.setStart(n, Math.min(savedCaret.off, maxOff));
-    range.collapse(true);
+    mobEnsureCaret();
+    const el = savedCaret.which === 'R' ? pageR : pageL;
+    const pos = Math.max(0, Math.min(savedCaret.pos | 0, el.textContent.length));
+    const range = makeRangeAt(el, pos);
+    if (!range) return;
     const wrap = document.createElement('span');
     wrap.innerHTML = html;
     const node = wrap.firstChild;
     range.insertNode(node);
-    savedCaret = { which: savedCaret.which, node: node.parentNode, off: Array.prototype.indexOf.call(node.parentNode.childNodes, node) + 1, pos: 0 };
+    savedCaret = { which: savedCaret.which, pos: pos + (node && node.textContent ? node.textContent.length : 1) };
+    lastWrite = view * 2 + (el === pageR ? 1 : 0);
     saveBook();
+    if (typeof renderView !== 'function') { /* renderView 已在别处触发 */ }
   } catch (e) {}
 }
 function mobBackspace() {
-  if (!savedCaret) return;
-  const el = savedCaret.which === 'R' ? pageR : pageL;
   try {
-    const n = savedCaret.node;
-    if (!el.contains(n)) return;
-    const maxOff = n.nodeType === 3 ? n.nodeValue.length : n.childNodes.length;
-    let off = Math.min(savedCaret.off, maxOff);
-    if (n.nodeType === 3 && off > 0) {
-      n.deleteData(off - 1, 1);
-      savedCaret.off = off - 1;
-    } else if (n.nodeType === 1 && off > 0) {
-      // 光标在元素（如换行 div）内部：删它前一个子节点里的最后一个字符
-      const t = n.childNodes[off - 1];
-      if (!t) return;
-      if (t.nodeType === 3) { if (t.nodeValue.length) t.deleteData(t.nodeValue.length - 1, 1); }
-      else if (t.tagName === 'SPAN' && t.textContent) {
-        const tt = t.lastChild;
-        if (tt && tt.nodeType === 3) tt.deleteData(tt.nodeValue.length - 1, 1);
-      } else { t.remove(); }
+    mobEnsureCaret();
+    const el = savedCaret.which === 'R' ? pageR : pageL;
+    let pos = Math.max(0, Math.min(savedCaret.pos | 0, el.textContent.length));
+    if (pos <= 0) return;
+    // 找到 pos 前面的那个字符并删掉（跨文本节点）
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let remain = pos, node = null, cur = null;
+    while ((cur = walker.nextNode())) {
+      const n = cur.textContent.length;
+      if (remain <= n) { node = cur; break; }
+      remain -= n;
+    }
+    if (node) {
+      node.deleteData(remain - 1, 1);
     } else {
-      const parent = n.nodeType === 3 ? n.parentNode : n;
-      const idx = Array.prototype.indexOf.call(parent.childNodes, n);
-      const prev = idx > 0 ? parent.childNodes[idx - 1] : null;
-      if (!prev) return;
-      if (prev.nodeType === 3) {
-        if (prev.nodeValue.length) prev.deleteData(prev.nodeValue.length - 1, 1);
-      } else if (prev.tagName === 'SPAN' && prev.textContent) {
-        const t = prev.lastChild;
-        if (t && t.nodeType === 3) t.deleteData(t.nodeValue.length - 1, 1);
-      } else {
-        prev.remove();
+      // 位置落在元素之间（如换行 div）：删掉前一个兄弟节点
+      const kids = el.childNodes;
+      const idx = kids.length - 1;
+      if (idx >= 0) {
+        const last = kids[idx];
+        if (last.nodeType === 1 && last.tagName === 'DIV') last.remove();
+        else if (last.textContent) last.textContent = last.textContent.slice(0, -1);
       }
     }
+    savedCaret = { which: savedCaret.which, pos: pos - 1 };
+    lastWrite = view * 2 + (el === pageR ? 1 : 0);
     saveBook();
   } catch (e) {}
 }
