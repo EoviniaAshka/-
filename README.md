@@ -1,4 +1,4 @@
-# 巴别塔圣歌 · 字符抄录本 v1.0 / Chants of Sennaar Glyph Console v1.0
+# 巴别塔圣歌 · 字符抄录本 v1.1 / Chants of Sennaar Glyph Console v1.1
 
 《Chants of Sennaar》五语族字符输入台：**单文件、离线、无需联网**，字形字体已内嵌。
 
@@ -15,11 +15,11 @@ Supports the Devotees, Warriors, Bards, Alchemists and Anchorites scripts, inclu
 ## 使用 / Usage
 
 - **在线使用**：直接打开 `https://eoviniaashka.github.io/-/`（GitHub Pages）。
-- **本地使用**：把 `巴别塔圣歌-字符输入台-v1.0.html` 下载到电脑，双击用浏览器打开（推荐 Chrome / Edge / Safari / Firefox）。不需要安装任何软件，也不需要联网。
+- **本地使用**：把 `巴别塔圣歌-字符输入台-v1.1.html` 下载到电脑，双击用浏览器打开（推荐 Chrome / Edge / Safari / Firefox）。不需要安装任何软件，也不需要联网。
 
 
 - **Online**: open `https://eoviniaashka.github.io/-/` (GitHub Pages).
-- **Local**: download `巴别塔圣歌-字符输入台-v1.0.html` and double-click it to open in a browser (Chrome / Edge / Safari / Firefox recommended). Nothing to install, no internet connection required.
+- **Local**: download `巴别塔圣歌-字符输入台-v1.1.html` and double-click it to open in a browser (Chrome / Edge / Safari / Firefox recommended). Nothing to install, no internet connection required.
 
 
 ## 功能 / Features
@@ -30,6 +30,8 @@ Supports the Devotees, Warriors, Bards, Alchemists and Anchorites scripts, inclu
   Press `1`–`5` or use the top tabs to switch language.
 - 悬停字符显示释义（**手机端长按字形显示，不会误插入**）。
   Hover a glyph to see its meaning (**on mobile, long-press; it won't insert**).
+- 点右上角「释」按钮：**所有字形同时弹出释义气泡**（再点一下全部收起，选择会记住）。
+  Click 「释 / Meanings」 at the top-right: **every glyph shows its meaning bubble at once** (click again to hide them all; the choice is remembered).
 - 底部「复制字符」导出当前两页的字符文本（.txt）；选中书页文字后 `Ctrl+C`、或设置页「复制字形图」，导出字形图（透明背景、按内容裁剪，大小跟随字号）。
   Bottom 「复制字符 / Copy characters」 exports the current two pages as a `.txt`; select page text and press `Ctrl+C`, or use 「复制字形图 / Copy glyph image」 in Settings, to export a glyph image (transparent background, cropped to content, sized by the font-size slider).
 - 设置页可调字号、颜色、界面语言（中文 / Français / English）。
@@ -52,12 +54,13 @@ Supports the Devotees, Warriors, Bards, Alchemists and Anchorites scripts, inclu
 | 底部 ⌫ / ‹ / ↵ / › | 退格 / 上一页 / 换行 / 下一页 — Backspace / previous page / new line / next page |
 | 底部「保存图」/ 「Save image」 | 把当前两页的字符**直接保存成 PNG 图片**（下载到手机）/ **Save both pages as a PNG image** (downloads to the phone) |
 | 右上角齿轮 / Gear (top-right) | 打开全屏设置页（字号、颜色、语言、排序）/ Open the full-screen Settings page (size, colour, language, order) |
+| 齿轮下方「释」/ 「释」below the gear | 全部字形弹出释义气泡 / Show meaning bubbles for all glyphs |
 
 ## 文件说明 / Files
 
 | 文件 / File | 说明 / Description |
 | --- | --- |
-| `巴别塔圣歌-字符输入台-v1.0.html` | 主程序（单文件）/ Main app (single file) |
+| `巴别塔圣歌-字符输入台-v1.1.html` | 主程序（单文件）/ Main app (single file) |
 | `index.html` | GitHub Pages 入口（与主程序内容相同）/ GitHub Pages entry (same content) |
 | `塔歌字形表.xlsx` | 字形总表（词义的唯一来源）/ Master glyph table (single source of truth for meanings) |
 | `readme.txt` | 详细说明与致谢 / Detailed notes and credits |
