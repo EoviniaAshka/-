@@ -38,6 +38,10 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;
 #search:focus{border-color:#8a6a3f;background:#fff}
 #search::placeholder{color:#a09075}
 #search::-webkit-search-cancel-button{cursor:pointer}
+#searchTip{margin:calc(8px*var(--k,1)) calc(2px*var(--k,1)) 0;font-size:calc(13px*max(var(--k,1),.92));
+  line-height:1.5;color:#8a7a60;font-family:"SimHei","黑体","Microsoft YaHei",sans-serif;
+  text-align:center;letter-spacing:.02em;opacity:.92;
+  white-space:normal;overflow-wrap:break-word;word-break:break-word}
 .nores{color:#8a7a62;font-size:calc(15px*var(--k,1));text-align:center;padding:calc(30px*var(--k,1)) 0}
 #panelBody{flex:1;overflow-y:auto;overflow-x:hidden;padding:6px 14px 16px;scrollbar-width:thin;
   scrollbar-color:rgba(120,90,50,.35) transparent}
@@ -88,6 +92,8 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;
     #gearBtn svg{width:7.4vw!important;height:7.4vw!important}
   #searchWrap{padding:3.4vw 3.4vw 1vw!important}
   #search{height:11vw!important;font-size:4.2vw!important;padding:0 4.6vw!important;border-width:1.5px!important}
+  #searchTip{font-size:3.4vw!important;line-height:1.55!important;margin:2.4vw 1vw 0!important;
+    padding:0 2vw!important;text-align:left!important}
   .btip{font-size:11px!important;padding:2px 7px!important}
   #settingsMask{position:fixed!important;inset:auto!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;background:rgba(0,0,0,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
   #settingsPanel{width:100%!important;height:100%!important;padding:7vw 5.5vw!important;box-sizing:border-box!important}
@@ -227,7 +233,7 @@ body.zoom-mode #stage{width:1920px!important;height:1080px!important}
     <div id="pageL" class="bookpage" contenteditable="true" spellcheck="false"></div>
     <div id="pageR" class="bookpage" contenteditable="true" spellcheck="false"></div>
     <div id="panel">
-      <div id="searchWrap"><input id="search" type="search" placeholder="搜索中文" data-i18n-ph="searchPh" autocomplete="off" spellcheck="false"></div>
+      <div id="searchWrap"><input id="search" type="search" placeholder="搜索中文" data-i18n-ph="searchPh" autocomplete="off" spellcheck="false"><div id="searchTip" data-i18n="searchTip">字形由不同投稿人提供，可能含有不同用法，请自行选择</div></div>
       <div id="panelBody"><div id="inner"></div>
       <div id="scrollTip" data-i18n="scrollTip">↓ 还有内容，往下滚</div></div>
     </div>
@@ -605,7 +611,7 @@ const I18N = {
         close: '关闭',
         copyChars: '复制字符',
         alpha: 'v1.1',
-        searchPh: '搜索中文',
+        searchTip: '字形由不同投稿人提供，可能含有不同用法，请自行选择',
         showAll: '显示全部释义', showAllShort: '全部释义',
         saveImg: '保存图',
         saveGlyph: '保存字形图',
@@ -647,7 +653,7 @@ const I18N = {
         close: 'Fermer',
         copyChars: 'Copier caractères',
         alpha: 'v1.1',
-        searchPh: 'Rechercher',
+        searchTip: 'Glyphes fournis par différents contributeurs, certains peuvent avoir un autre usage. À vous de choisir.',
         showAll: 'Afficher toutes les traductions', showAllShort: 'Traductions',
         saveImg: 'Enregistrer',
         saveGlyph: 'Enregistrer l\'image',
@@ -689,7 +695,7 @@ const I18N = {
         close: 'Close',
         copyChars: 'Copy characters',
         alpha: 'v1.1',
-        searchPh: 'Search',
+        searchTip: 'Glyphs are contributed by different people and may carry different usages. Please choose your own.',
         showAll: 'Show all meanings', showAllShort: 'Meanings',
         saveImg: 'Save',
         saveGlyph: 'Save glyph image',
@@ -1024,16 +1030,22 @@ function buildPanel() {
   const zoomMode = window.matchMedia('(pointer: fine), (pointer: coarse) and (min-width: 901px)').matches;
   const psc0 = zoomMode ? 1 : stageW0 / 1920;
   const isMobLayout = window.matchMedia('(max-width: 900px) and (orientation: portrait), (pointer: coarse) and (max-width: 1400px) and (orientation: portrait)').matches;
-  const innerW = isMobLayout ? (panelW - 28) : Math.max(240, Math.round((panelW - 28) * psc0));
+  // 移动端面板是全屏宽的，宽度要按实际视口算（不能再用桌面固定比例）
+  const mobInnerW = Math.max(200, Math.round(window.innerWidth - 48));   // 两侧各留 24px（仅用于算列数）
+  const innerW = isMobLayout ? mobInnerW : Math.max(240, Math.round((panelW - 28) * psc0));
   // 字符横着排（行优先）；相邻列上下错开半格 → 每行呈 W 形锯齿，同列垂直对齐
-  const perRow = isMobLayout ? 7 : Math.max(4, Math.min(9, Math.floor(innerW / Math.round(72 * psc0)))), rowH = isMobLayout ? 90 : Math.round(90 * psc0), offset = isMobLayout ? 32 : Math.round(32 * psc0);
+  // 移动端：至少 8 列，屏幕再宽就按约 78px 一列继续加
+  const mobPerRow = Math.max(8, Math.min(16, Math.floor(innerW / 78)));
+  const perRow = isMobLayout ? mobPerRow : Math.max(4, Math.min(9, Math.floor(innerW / Math.round(72 * psc0)))), rowH = isMobLayout ? 90 : Math.round(90 * psc0), offset = isMobLayout ? 32 : Math.round(32 * psc0);
   const badgeS = isMobLayout ? 62 : Math.round(62 * psc0);
   const colW = innerW / perRow;               // 75.7
+  // 移动端：字形按列宽 0.78 缩放，横向正好铺满面板
+  const mobBadge = isMobLayout ? Math.max(34, Math.min(84, Math.floor(colW * 0.78))) : 62;
   const q = (window.__searchQ || '').toLowerCase();
   const shown = items.filter(it => (it.cp || it.img) && (!q || ((it.cn || '').toLowerCase().indexOf(q) >= 0) || ((it.fr || '').toLowerCase().indexOf(q) >= 0)));
   if (sortMode === 'cp') shown.sort((a, b) => ((a.cpv || 0) || 1e9) - ((b.cpv || 0) || 1e9));
   const rows = Math.max(1, Math.ceil(shown.length / perRow));
-  inner.style.width = innerW + 'px';
+  inner.style.width = isMobLayout ? '100%' : (innerW + 'px');
   const topPad = 18;
   inner.style.height = (rows * rowH + offset + 16 + topPad) + 'px';
   const panel = document.getElementById('panel');
@@ -1042,12 +1054,13 @@ function buildPanel() {
   const psc = stageW / 1920;
   panel.style.width = (panelW * psc) + 'px';
   panel.style.left = (LEFT_EDGE * psc) + 'px';
-  const badgeW = 62;
+  const badgeW = mobBadge;
   shown.forEach((it, idx) => {
     const row = Math.floor(idx / perRow), col = idx % perRow;
     const b = document.createElement('div');
     b.className = 'badge';
     b.style.left = (col * colW + (colW - badgeW) / 2) + 'px';
+    if (isMobLayout) { b.style.width = badgeW + 'px'; b.style.height = badgeW + 'px'; }
     b.style.top = (row * rowH + (col % 2 ? offset : 0) + topPad) + 'px';
     if (it.cp) {
       const _cp = parseInt(it.cp.slice(2), 16);
