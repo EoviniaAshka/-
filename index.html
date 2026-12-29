@@ -557,21 +557,12 @@ const toastEl = document.getElementById('toast');
 const cnBtnEl = document.getElementById('cnBtn');
 if (cnBtnEl) {
   const CNK = 'babel-book-v4-showcn';
-  const reflowTips = () => {
-    const iw = inner.clientWidth || 0;
-    inner.querySelectorAll('.btip').forEach(tp => {
-      const cx = parseFloat(tp.dataset.cx || '0'), tw = tp.offsetWidth || 40;
-      let bx = cx - tw / 2;
-      bx = Math.min(Math.max(bx, 2), Math.max(2, iw - tw - 2));
-      tp.style.left = bx + 'px';
-    });
-  };
   const setCn = (on) => {
     panelBody.classList.toggle('show-cn', on);
     cnBtnEl.classList.toggle('on', on);
     panelBody.style.paddingTop = on ? 'calc(28px * var(--k,1))' : '';
     try { localStorage.setItem(CNK, on ? '1' : '0'); } catch (e) {}
-    if (typeof buildPanel === 'function') { buildPanel(); requestAnimationFrame(reflowTips); }
+    if (typeof buildPanel === 'function') { buildPanel(); }
   };
   cnBtnEl.addEventListener('click', () => setCn(!panelBody.classList.contains('show-cn')));
   try { if (localStorage.getItem(CNK) === '1') setCn(true); } catch (e) {}
@@ -1166,16 +1157,11 @@ function buildPanel() {
       }
       const by = parseFloat(b.style.top);
       tp.style.top = (by - 3) + 'px';
-      tp.style.left = '0px';
-      tp.style.transform = 'translate(0,-100%)';
+      // 水平居中交给 transform：不读 clientWidth / offsetWidth。
+      // 旧内核在 CSS zoom 下这两个读数的坐标系对不上，会把右侧列的标签全挤到左边叠在一起。
+      tp.style.left = (parseFloat(b.style.left) + badgeW / 2) + 'px';
+      tp.style.transform = 'translate(-50%,-100%)';
       inner.appendChild(tp);
-      const cx = parseFloat(b.style.left) + badgeW / 2;
-      tp.dataset.cx = String(cx);
-      const tw = tp.offsetWidth || 40;
-      const iw = inner.clientWidth || (perRow * colW);
-      let bx = cx - tw / 2;
-      bx = Math.min(Math.max(bx, 2), Math.max(2, iw - tw - 2));
-      tp.style.left = bx + 'px';
     }
     inner.appendChild(b);
   });
